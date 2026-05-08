@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Needleman-Wunsch Fullstack</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .path-cell { background-color: #fde047 !important; font-weight: bold; border: 2px solid #b45309; }
+        .matrix-container { overflow-x: auto; }
+        table { border-collapse: collapse; font-family: 'Courier New', Courier, monospace; }
+        td, th { min-width: 45px; height: 45px; text-align: center; border: 1px solid #e2e8f0; }
+        .header-cell { background-color: #f1f5f9; font-weight: bold; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen p-8">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-8">
+        <header class="mb-8 border-b pb-4">
+            <h1 class="text-3xl font-bold text-slate-800">Sequence Analysis Portal</h1>
+            <p class="text-slate-500">Needleman-Wunsch Global Alignment (Fullstack Mode)</p>
+        </header>
+
+        <!-- Input Section -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Sequence 1</label>
+                <input id="seq1" type="text" value="GATTACA" class="w-full p-3 border rounded-lg uppercase tracking-widest outline-blue-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Sequence 2</label>
+                <input id="seq2" type="text" value="GCATGCU" class="w-full p-3 border rounded-lg uppercase tracking-widest outline-blue-500">
+            </div>
+        </div>
+
+        <button onclick="sendToBackend()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition-all duration-200 shadow-md">
+            Compute Optimal Alignment
+        </button>
+
+        <!-- Output Section -->
+        <div id="results" class="mt-10 hidden">
+            <div class="bg-slate-800 rounded-lg p-6 text-white mb-8">
+                <h3 class="text-slate-400 text-xs uppercase font-bold mb-4">Resulting Alignment</h3>
+                <div id="alignmentDisplay" class="text-2xl font-mono tracking-[0.5em] leading-relaxed"></div>
+                <div id="scoreDisplay" class="mt-4 text-blue-400 font-bold"></div>
+            </div>
+
+            <h3 class="text-xl font-bold text-slate-800 mb-4">DP Scoring Matrix</h3>
+            <div id="matrixOutput" class="matrix-container bg-white border rounded-lg"></div>
+        </div>
+    </div>
+
+    <script>
+        async function sendToBackend() {
+            const seq1 = document.getElementById('seq1').value.toUpperCase().trim();
+            const seq2 = document.getElementById('seq2').value.toUpperCase().trim();
+            
+            try {
+                // Change this URL to your Render backend URL once deployed
+                const response = await fetch('http://localhost:8000/align', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ seq1, seq2, match: 1, mismatch: -1, gap: -1 })
+                });
+
+                const data = await response.json();
+                renderUI(data, seq1, seq2);
+            } catch (error) {
+                alert("Error connecting to backend. Is the FastAPI server running?");
+                console.error(error);
+            }
+        }
+
+        function renderUI(data, s1, s2) {
+            document.getElementById('results').classList.remove('hidden');
+            
+            // 1. Display Alignment
+            document.getElementById('alignmentDisplay').innerHTML = `
+                ${data.alignment1}<br>${data.alignment2}
+            `;
+            document.getElementById('scoreDisplay').innerText = `Final Alignment Score: ${data.score}`;
+
+            // 2. Build Matrix Table
+            const headers = [" ", "-", ...s2.split("")];
+            const rows = ["-", ...s1.split("")];
+            const pathSet = new Set(data.path.map(p => `${p[0]}-${p[1]}`));
+
+            let tableHTML = `<table class="mx-auto"><thead><tr>`;
+            headers.forEach(h => tableHTML += `<th class="header-cell">${h}</th>`);
+            tableHTML += `</tr></thead><tbody>`;
+
+            data.matrix.forEach((row, i) => {
+                tableHTML += `<tr><td class="header-cell">${rows[i]}</td>`;
+                row.forEach((val, j) => {
+                    const isPath = pathSet.has(`${i}-${j}`) ? 'path-cell' : '';
+                    tableHTML += `<td class="${isPath}">${val}</td>`;
+                });
+                tableHTML += `</tr>`;
+            });
+
+            tableHTML += `</tbody></table>`;
+            document.getElementById('matrixOutput').innerHTML = tableHTML;
+        }
+    </script>
+</body>
+</html>
